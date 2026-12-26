@@ -2939,6 +2939,35 @@ class IslandDebugTests(unittest.TestCase):
         client.OnUiInitFinished({})
         self.assertFalse(client.islandGlass.enabled)
 
+    def test_liquid_glass_follows_render_dragon_graphics_mode(self):
+        factory = self.api.GetEngineCompFactory.return_value
+        factory.CreatePostProcess.return_value.AddPostProcess.return_value = True
+        molang = factory.CreateQueryVariable.return_value.EvalMolangExpression
+        client = self.clientClass("test", "client")
+        self.api.CreateUI.return_value = self.makeWidgetHUD()
+        molang.return_value = {"value": 1.0}
+        client.OnUiInitFinished({})
+        self.assertFalse(client.islandGlass.enabled)
+        client.OnSetLiquidGlass({"enabled": True})
+        self.assertFalse(client.islandGlass.enabled)
+        molang.return_value = {"value": 0.0}
+        self.now += 2.0
+        client.Update()
+        self.assertTrue(client.islandGlass.enabled)
+        molang.return_value = {"value": 1.0}
+        client.Update()
+        self.assertTrue(client.islandGlass.enabled)
+        self.now += 2.0
+        client.Update()
+        self.assertFalse(client.islandGlass.enabled)
+        client.OnSetLiquidGlass({"enabled": False})
+        for unsupported in ({"value": 0.0}, {"error": "unknown query"}, None):
+            molang.return_value = unsupported
+            self.assertFalse(client.IsRenderDragon())
+        self.now += 2.0
+        client.Update()
+        self.assertFalse(client.islandGlass.enabled)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,9 @@ from .target_info_widget import TargetInfoWidget
 
 ClientSystem = clientApi.GetClientSystemCls()
 
+# Graphics modes that only exist on RenderDragon, where the GLSL glass cannot run.
+RENDER_DRAGON_QUERY = "query.graphics_mode_is_any('deferred', 'raytraced')"
+
 class hp_dynamicislandC(ClientSystem):
 
     def __init__(self, namespace, systemName):
@@ -22,6 +25,8 @@ class hp_dynamicislandC(ClientSystem):
         self.liquidGlass = None
         self.islandGlass = None
         self.glassEnabled = True
+        self.renderDragon = False
+        self.nextRendererCheck = 0.0
         self.nextWeatherRequest = 0.0
         self.ListenForEvent(
             clientApi.GetEngineNamespace(), clientApi.GetEngineSystemName(),
@@ -101,14 +106,27 @@ class hp_dynamicislandC(ClientSystem):
             opacity=lambda: 1.0 - hud.island.transparency,
             visible=lambda: clientApi.GetTopUI() == "hud_screen")
         hud.glass = self.islandGlass
+        self.renderDragon = self.IsRenderDragon()
+        self.ApplyGlassState()
+
+    def IsRenderDragon(self):
+        result = clientApi.GetEngineCompFactory().CreateQueryVariable(
+            clientApi.GetLocalPlayerId()).EvalMolangExpression(RENDER_DRAGON_QUERY)
+        # Engines without the query return an error entry instead of a value.
+        return isinstance(result, dict) and result.get("value") == 1.0
+
+    def ApplyGlassState(self):
         if self.islandGlass is not None:
-            self.islandGlass.SetVisible(self.glassEnabled)
+            self.islandGlass.SetVisible(self.glassEnabled and not self.renderDragon)
 
     def OnSetLiquidGlass(self, args):
         # Kept on the system so a HUD rebuilt after a dimension change obeys it.
         self.glassEnabled = bool(args.get("enabled"))
-        if self.islandGlass is not None:
-            self.islandGlass.SetVisible(self.glassEnabled)
+        self.ApplyGlassState()
+        if self.glassEnabled and self.renderDragon:
+            clientApi.GetEngineCompFactory().CreateTextNotifyClient(
+                clientApi.GetLevelId()).SetLeftCornerNotify(
+                    "当前为渲染龙图形模式，液态玻璃保持关闭")
 
     def OnOpenIslandDebug(self, args):
         if not self.uiReady:
@@ -153,6 +171,13 @@ class hp_dynamicislandC(ClientSystem):
             self.targetInfoWidget.FinishMining(args)
 
     def Update(self):
+        # Players can switch graphics mode in-game, so keep checking.
+        if self.islandGlass is not None and clock() >= self.nextRendererCheck:
+            self.nextRendererCheck = clock() + 1.0
+            renderDragon = self.IsRenderDragon()
+            if renderDragon != self.renderDragon:
+                self.renderDragon = renderDragon
+                self.ApplyGlassState()
         if (self.hud is not None
                 and clientApi.GetTopUI() == "hud_screen"
                 and clock() >= self.nextWeatherRequest):

@@ -82,7 +82,7 @@ class hp_dynamicislandS(ServerSystem):
             args["return_msg_key"] = "用法：/liquid_glass <off/on>"
             return
         self.NotifyToClient(playerId, LiquidGlassToggleEvent, {"enabled": state == "on"})
-        args["return_msg_key"] = "液态玻璃已{}".format("开启" if state == "on" else "关闭")
+        args["return_msg_key"] = "液态玻璃开关：{}".format("开启" if state == "on" else "关闭")
 
     def Destroy(self):
         self.target_probe = None

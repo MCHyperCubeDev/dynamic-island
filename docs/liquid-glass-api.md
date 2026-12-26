@@ -80,6 +80,10 @@ glass.Destroy()
 `/liquid_glass off` 关闭灵动岛的液态玻璃并恢复原底图，`/liquid_glass on` 重新开启。
 只影响执行指令的玩家；切换维度后保持，重新进入世界恢复为开启。
 
+图形模式为灵动视效或光追（仅渲染龙提供）时自动关闭，切回后恢复指令设定的状态；
+此时 `/liquid_glass on` 不会强制开启。渲染龙的“花式”“简单”模式目前没有公开接口可以识别，
+需要手动执行 `/liquid_glass off`。
+
 ## 本次验证
 
 - `python -m unittest discover -s tests -v`：175 项通过，其中 17 项针对通用玻璃接口，
