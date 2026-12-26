@@ -14,8 +14,8 @@ IslandHUDCls = "DislandScript.client.IslandHUD.IslandHUD"
 IslandHUDScreen = "dynamic_island.main"
 IslandDebugOpenEvent = "OpenIslandDebug"
 LiquidGlassToggleEvent = "SetLiquidGlass"
-# Replace with the item id from the NetEase developer platform before release.
-SettingItemId = "hp_dynamicisland"
+# Item id of this mod on the NetEase developer platform.
+SettingItemId = "4691993727411393489"
 SettingModName = "灵动岛"
 SettingIcon = "textures/ui/dynamic_island_menu"
 SettingGlassKey = "hp_dynamicisland_liquid_glass"

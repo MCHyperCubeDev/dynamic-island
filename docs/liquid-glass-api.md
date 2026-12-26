@@ -83,7 +83,7 @@ glass.Destroy()
 网易通用设置页（暂停菜单 → 模组设置 → 灵动岛）提供同样的功能：“液态玻璃”开关等同于
 `/liquid_glass`，“调试界面”按钮等同于 `/island_debug`。开关与指令共用引擎保存的同一个值。
 
-上架前需把 `DislandScript/config.py` 的 `SettingItemId` 换成开发者平台上本模组的 ItemID，
+`DislandScript/config.py` 的 `SettingItemId` 是本模组在开发者平台上的 ItemID，
 正式客户端按它查找设置页里的模组信息；名称和图标参数只在开发环境中生效。
 
 图形模式为灵动视效或光追（仅渲染龙提供）时自动关闭，切回后恢复指令设定的状态；
