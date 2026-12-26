@@ -224,6 +224,8 @@ class IslandDebugTests(unittest.TestCase):
         factory.CreateGame.return_value.GetScreenViewInfo.return_value = (
             1704, 888, 0, 0)
         factory.CreatePostProcess.return_value.AddPostProcess.return_value = False
+        (factory.CreateNeteaseWindow.return_value.RegisterSettingInst.return_value
+         .GetToggleValue.return_value) = None
         factory.CreatePos.return_value.GetFootPos.return_value = (0, 64, 4)
         factory.CreateCollisionBox.return_value.GetSize.return_value = (0.6, 1.8)
         factory.CreateBlockInfo.return_value.GetBlock.return_value = (
@@ -2967,6 +2969,43 @@ class IslandDebugTests(unittest.TestCase):
         self.now += 2.0
         client.Update()
         self.assertFalse(client.islandGlass.enabled)
+
+    def test_settings_page_mirrors_commands(self):
+        factory = self.api.GetEngineCompFactory.return_value
+        factory.CreatePostProcess.return_value.AddPostProcess.return_value = True
+        window = factory.CreateNeteaseWindow.return_value
+        page = window.RegisterSettingInst.return_value
+        page.GetToggleValue.return_value = False
+        client = self.clientClass("test", "client")
+        self.api.CreateUI.return_value = self.makeWidgetHUD()
+        client.OnUiInitFinished({})
+        self.assertFalse(client.islandGlass.enabled)
+        key, _, onToggle = page.AddToggle.call_args.args
+        self.assertIs(page.AddToggle.call_args.kwargs["default"], True)
+        onToggle(key, True)
+        self.assertTrue(client.islandGlass.enabled)
+        page.SetToggleValue.assert_not_called()
+        client.OnSetLiquidGlass({"enabled": False})
+        page.SetToggleValue.assert_called_once_with(key, False)
+        page.SetToggleValue.side_effect = AttributeError("dispatch")
+        client.OnSetLiquidGlass({"enabled": True})
+        self.assertTrue(client.islandGlass.enabled)
+        client.OnUiInitFinished({})
+        page.AddToggle.assert_called_once()
+        client.OnOpenIslandDebug = Mock()
+        debugKey, _, _, onDebug = page.AddButton.call_args.args
+        onDebug(debugKey, None)
+        window.CloseSettingUI.assert_called_once_with()
+        client.OnOpenIslandDebug.assert_called_once_with({})
+
+    def test_settings_page_registration_failure_keeps_commands_working(self):
+        factory = self.api.GetEngineCompFactory.return_value
+        factory.CreateNeteaseWindow.return_value.RegisterSettingInst.return_value = None
+        client = self.clientClass("test", "client")
+        self.api.CreateUI.return_value = self.makeWidgetHUD()
+        client.OnUiInitFinished({})
+        client.OnSetLiquidGlass({"enabled": False})
+        self.assertFalse(client.glassEnabled)
 
 
 if __name__ == "__main__":

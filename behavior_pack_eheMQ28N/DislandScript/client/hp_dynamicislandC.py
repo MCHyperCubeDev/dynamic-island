@@ -25,6 +25,7 @@ class hp_dynamicislandC(ClientSystem):
         self.liquidGlass = None
         self.islandGlass = None
         self.glassEnabled = True
+        self.settingInst = None
         self.renderDragon = False
         self.nextRendererCheck = 0.0
         self.nextWeatherRequest = 0.0
@@ -82,6 +83,37 @@ class hp_dynamicislandC(ClientSystem):
             self.CreateHud()
         if self.openPending and self.uiReady:
             self.OnOpenIslandDebug({})
+        self.RegisterSettings()
+
+    def RegisterSettings(self):
+        # UiInitFinished fires again after a dimension change; add controls once.
+        if self.settingInst is not None:
+            return
+        self.settingInst = self.NeteaseWindow().RegisterSettingInst(
+            SettingItemId, SettingModName, SettingIcon)
+        if self.settingInst is None:
+            print("[settings] Failed to register the settings page")
+            return
+        self.settingInst.AddToggle(
+            SettingGlassKey, "液态玻璃", self.OnGlassSetting,
+            default=self.glassEnabled)
+        self.settingInst.AddButton(
+            SettingDebugKey, "调试界面", "打开", self.OnDebugSetting)
+        # The engine stores the player's choice; None means it has none.
+        stored = self.settingInst.GetToggleValue(SettingGlassKey)
+        if stored is not None:
+            self.SetGlassEnabled(stored)
+
+    def NeteaseWindow(self):
+        return clientApi.GetEngineCompFactory().CreateNeteaseWindow(
+            clientApi.GetLevelId())
+
+    def OnGlassSetting(self, key, value):
+        self.SetGlassEnabled(value)
+
+    def OnDebugSetting(self, *args):
+        self.NeteaseWindow().CloseSettingUI()
+        self.OnOpenIslandDebug({})
 
     def CreateHud(self):
         if self.liquidGlass is not None and self.islandGlass is not None:
@@ -120,8 +152,18 @@ class hp_dynamicislandC(ClientSystem):
             self.islandGlass.SetVisible(self.glassEnabled and not self.renderDragon)
 
     def OnSetLiquidGlass(self, args):
+        self.SetGlassEnabled(args.get("enabled"))
+        if self.settingInst is not None:
+            # Keeps the settings page in step with the command.
+            try:
+                self.settingInst.SetToggleValue(SettingGlassKey, self.glassEnabled)
+            except AttributeError as error:
+                # Clients without the Cocos UI save the value, then fail to refresh it.
+                print("[settings] Page not refreshed: {}".format(error))
+
+    def SetGlassEnabled(self, enabled):
         # Kept on the system so a HUD rebuilt after a dimension change obeys it.
-        self.glassEnabled = bool(args.get("enabled"))
+        self.glassEnabled = bool(enabled)
         self.ApplyGlassState()
         if self.glassEnabled and self.renderDragon:
             clientApi.GetEngineCompFactory().CreateTextNotifyClient(
@@ -200,4 +242,5 @@ class hp_dynamicislandC(ClientSystem):
         self.fpsWidget = None
         self.targetInfoWidget = None
         self.hud = None
+        self.settingInst = None
         self.UnListenAllEvents()
