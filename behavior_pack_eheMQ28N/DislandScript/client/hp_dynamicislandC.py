@@ -21,6 +21,7 @@ class hp_dynamicislandC(ClientSystem):
         self.targetInfoWidget = None
         self.liquidGlass = None
         self.islandGlass = None
+        self.glassEnabled = True
         self.nextWeatherRequest = 0.0
         self.ListenForEvent(
             clientApi.GetEngineNamespace(), clientApi.GetEngineSystemName(),
@@ -28,6 +29,9 @@ class hp_dynamicislandC(ClientSystem):
         self.ListenForEvent(
             ModName, ServerSystemName, IslandDebugOpenEvent,
             self, self.OnOpenIslandDebug)
+        self.ListenForEvent(
+            ModName, ServerSystemName, LiquidGlassToggleEvent,
+            self, self.OnSetLiquidGlass)
         self.ListenForEvent(
             ModName, ServerSystemName, TargetInfoResponseEvent,
             self, self.OnTargetInfoResponse)
@@ -97,6 +101,14 @@ class hp_dynamicislandC(ClientSystem):
             opacity=lambda: 1.0 - hud.island.transparency,
             visible=lambda: clientApi.GetTopUI() == "hud_screen")
         hud.glass = self.islandGlass
+        if self.islandGlass is not None:
+            self.islandGlass.SetVisible(self.glassEnabled)
+
+    def OnSetLiquidGlass(self, args):
+        # Kept on the system so a HUD rebuilt after a dimension change obeys it.
+        self.glassEnabled = bool(args.get("enabled"))
+        if self.islandGlass is not None:
+            self.islandGlass.SetVisible(self.glassEnabled)
 
     def OnOpenIslandDebug(self, args):
         if not self.uiReady:

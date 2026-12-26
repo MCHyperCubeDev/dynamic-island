@@ -1,0 +1,9 @@
+{
+    "format_version": "0.0.1",
+    "name": "liquid_glass",
+    "description": "开启或关闭灵动岛液态玻璃效果",
+    "permission_level": "any",
+    "args": [
+        {"name": "off/on", "type": "str"}
+    ]
+}

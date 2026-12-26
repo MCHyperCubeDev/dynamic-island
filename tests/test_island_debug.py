@@ -2904,6 +2904,41 @@ class IslandDebugTests(unittest.TestCase):
         self.assertTrue(args["return_failed"])
         server.NotifyToClient.assert_not_called()
 
+    def test_liquid_glass_command_validates_and_notifies_player(self):
+        command = json.loads((ROOT / "behavior_pack_eheMQ28N/netease_commands/"
+                              "hp_dynamicisland_liquid_glass.json").read_text("utf-8"))
+        server = self.serverClass("test", "server")
+        for value, enabled in (("on", True), ("off", False), ("OFF", False)):
+            server.NotifyToClient.reset_mock()
+            args = {"command": command["name"], "origin": {"entityId": "player1"},
+                    "args": [{"name": "off/on", "type": "str", "value": value}]}
+            server.OnCustomCommand(args)
+            server.NotifyToClient.assert_called_once_with(
+                "player1", "SetLiquidGlass", {"enabled": enabled})
+            self.assertNotIn("return_failed", args)
+        server.NotifyToClient.reset_mock()
+        for params in ([], [{"value": "maybe"}]):
+            args = {"command": command["name"], "origin": {"entityId": "player1"},
+                    "args": params}
+            server.OnCustomCommand(args)
+            self.assertTrue(args["return_failed"])
+        server.NotifyToClient.assert_not_called()
+
+    def test_liquid_glass_toggle_survives_hud_recreation(self):
+        self.api.GetEngineCompFactory.return_value.CreatePostProcess.return_value.AddPostProcess.return_value = True
+        client = self.clientClass("test", "client")
+        client.OnSetLiquidGlass({"enabled": False})
+        self.api.CreateUI.return_value = self.makeWidgetHUD()
+        client.OnUiInitFinished({})
+        self.assertFalse(client.islandGlass.enabled)
+        client.OnSetLiquidGlass({"enabled": True})
+        self.assertTrue(client.islandGlass.enabled)
+        client.OnSetLiquidGlass({"enabled": False})
+        client.hud.island = None
+        self.api.CreateUI.return_value = self.makeWidgetHUD()
+        client.OnUiInitFinished({})
+        self.assertFalse(client.islandGlass.enabled)
+
 
 if __name__ == "__main__":
     unittest.main()
