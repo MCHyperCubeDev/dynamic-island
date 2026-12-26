@@ -1,0 +1,144 @@
+// __multiversion__
+// This signals the loading code to prepend either #version 100 or #version 300 es as appropriate.
+precision highp float;
+
+#include "fragmentVersionCentroidUV.h"
+#include "uniformPerFrameConstants.h"
+#line 7
+
+LAYOUT_BINDING(0) uniform sampler2D TEXTURE_0;
+
+uniform vec4 EXTRA_VECTOR1; // rect: normalized left, bottom, width, height
+uniform vec4 EXTRA_VECTOR2; // pixels: view width, view height, corner radius, edge feather
+uniform vec4 EXTRA_VECTOR3; // pixels: blur points, refraction, opacity
+uniform vec4 EXTRA_VECTOR4; // UI scale independent of corner radius
+
+// The composite pass only reads the blurred scene inside the glass rect, up to
+// max refraction (44) + environment probe (8) + feather (8) + bilinear (4)
+// full-resolution pixels away. Every blur stage skips pixels outside what the
+// next stage reads, so the passes cost the island area instead of the screen.
+const float COMPOSITE_MARGIN = 64.0;
+
+bool outside_glass_region(vec2 view_size, float margin) {
+    vec2 rect_min = EXTRA_VECTOR1.xy * view_size - vec2(margin);
+    vec2 rect_max = (EXTRA_VECTOR1.xy + EXTRA_VECTOR1.zw) * view_size
+        + vec2(margin);
+    vec2 pixel = uv * view_size;
+    return EXTRA_VECTOR1.z <= 0.0 || EXTRA_VECTOR1.w <= 0.0
+        || any(lessThan(pixel, rect_min)) || any(greaterThan(pixel, rect_max));
+}
+
+void main() {
+    vec2 view_size = max(EXTRA_VECTOR2.xy, vec2(1.0));
+    float pixel_scale = clamp(EXTRA_VECTOR4.x > 0.0
+        ? EXTRA_VECTOR4.x : max(EXTRA_VECTOR2.z, 0.0) / 12.0, 0.25, 4.0);
+    // Preserve the old blur variance, but cover adjacent texels without gaps.
+    float sigma = pixel_scale * max(EXTRA_VECTOR3.x, 0.0)
+        * 1.68939458 / 16.0;
+    float radius = ceil(sigma * 3.0);
+    // Farthest half-resolution read of one blur pass, in full-res pixels.
+    float blur_reach = 2.0 * (radius + 2.0);
+
+#if defined(LENS_BLUR_DOWNSAMPLE) || defined(LENS_BLUR_UPSAMPLE)
+    // Follow the iOS frost pyramid's 4-tap tent. Each bilinear tap averages a
+    // source 2x2 footprint, so each level adds a low-pass stage while the
+    // render target halves or doubles in size.
+#ifdef LENS_BLUR_SOURCE_FULL
+    vec2 source_size = view_size;
+#elif defined(LENS_BLUR_SOURCE_HALF)
+    vec2 source_size = view_size * 0.5;
+#elif defined(LENS_BLUR_SOURCE_QUARTER)
+    vec2 source_size = view_size * 0.25;
+#else
+    vec2 source_size = view_size * 0.125;
+#endif
+
+#ifdef LENS_BLUR_DOWNSAMPLE
+    if (outside_glass_region(
+            view_size, COMPOSITE_MARGIN + 2.0 * blur_reach + 4.0)) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    vec2 tent = vec2(0.5) / source_size;
+    vec3 downsampled = (
+        texture2D(TEXTURE_0, clamp(uv + vec2(-tent.x, -tent.y),
+                                   vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(tent.x, -tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(-tent.x, tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(tent.x, tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+    ) * 0.25;
+    gl_FragColor = vec4(downsampled, 1.0);
+#else
+    // A 3x3 tent reconstruction removes the diamond-shaped boundaries that a
+    // bilinear-only mip upsample exposes over high-contrast content.
+    vec2 tent = vec2(1.0) / source_size;
+    vec3 reconstructed = texture2D(TEXTURE_0, uv).rgb * 0.25;
+    reconstructed += (
+        texture2D(TEXTURE_0, clamp(uv + vec2(tent.x, 0.0),
+                                   vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv - vec2(tent.x, 0.0),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(0.0, tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv - vec2(0.0, tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+    ) * 0.125;
+    reconstructed += (
+        texture2D(TEXTURE_0, clamp(uv + tent, vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(tent.x, -tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv + vec2(-tent.x, tent.y),
+                                     vec2(0.0), vec2(1.0))).rgb
+        + texture2D(TEXTURE_0, clamp(uv - tent, vec2(0.0), vec2(1.0))).rgb
+    ) * 0.0625;
+    gl_FragColor = vec4(reconstructed, 1.0);
+#endif
+    return;
+#endif
+
+#ifdef LENS_BLUR_HORIZONTAL
+    float region_margin = COMPOSITE_MARGIN + blur_reach + 2.0;
+#else
+    float region_margin = COMPOSITE_MARGIN + 2.0;
+#endif
+    if (outside_glass_region(view_size, region_margin)) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    vec2 blur_source_size = max(floor(view_size * 0.5), vec2(1.0));
+    vec2 texel = vec2(1.0) / blur_source_size;
+    if (sigma < 0.01) {
+        gl_FragColor = texture2D(TEXTURE_0, uv);
+        return;
+    }
+#ifdef LENS_BLUR_HORIZONTAL
+    vec2 direction = vec2(texel.x, 0.0);
+#else
+    vec2 direction = vec2(0.0, texel.y);
+#endif
+
+    float total_weight = 1.0;
+    vec3 color = texture2D(TEXTURE_0, uv).rgb;
+    // A bilinear read combines two adjacent Gaussian taps exactly.
+    for (int pair = 0; pair < 48; ++pair) {
+        float first = float(pair * 2 + 1);
+        if (first > radius) {
+            break;
+        }
+        vec2 offsets = vec2(first, first + 1.0);
+        vec2 weights = exp(-0.5 * offsets * offsets / (sigma * sigma));
+        float weight = weights.x + weights.y;
+        float offset = first + weights.y / max(weight, 0.0000001);
+        color += (
+            texture2D(TEXTURE_0, clamp(uv + direction * offset,
+                                       vec2(0.0), vec2(1.0))).rgb
+            + texture2D(TEXTURE_0, clamp(uv - direction * offset,
+                                         vec2(0.0), vec2(1.0))).rgb
+        ) * weight;
+        total_weight += weight * 2.0;
+    }
+    gl_FragColor = vec4(color / total_weight, 1.0);
+}

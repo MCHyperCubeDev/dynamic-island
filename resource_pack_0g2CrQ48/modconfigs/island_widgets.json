@@ -1,0 +1,19 @@
+{
+    "widgets": [
+        {
+            "key": "status",
+            "title": "状态",
+            "template": "widget_examples.status_compact",
+            "editor_template": "widget_examples.status_editor",
+            "fields": [
+                {
+                    "name": "text",
+                    "compact": "label",
+                    "editor": "value",
+                    "default": "状态",
+                    "max_length": 32
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,33 @@
+{
+    "status_compact": {
+        "type": "panel",
+        "size": ["100%cm", "100%cm"],
+        "controls": [
+            {
+                "label@dynamic_island.widget_text": {
+                    "text": "状态"
+                }
+            }
+        ]
+    },
+    "status_editor": {
+        "type": "panel",
+        "size": ["100%", "100%"],
+        "controls": [
+            {
+                "value@dynamic_island.smooth_text_edit_box": {
+                    "$place_holder_text": "输入状态文字",
+                    "$text_box_name": "island_widget_status",
+                    "$text_edit_box_content_binding_type": "none",
+                    "$text_edit_box_placeholder_content_binding_type": "none",
+                    "$text_edit_box_text_type": "Unicode",
+                    "enabled": true,
+                    "bindings": [],
+                    "max_length": 32,
+                    "size": ["100%", 24]
+                }
+            }
+        ]
+    },
+    "namespace": "widget_examples"
+}

@@ -1,0 +1,116 @@
+{
+  "hp_dynamicisland_liquid_glass": {
+    "vertexShader": "shaders/uv_fullscreen.vertex",
+    "fragmentShader": "shaders/glsl/hp_dynamicisland_liquid_glass.fragment",
+
+    "vertexFields": [
+      { "field": "Position" },
+      { "field": "UV0" }
+    ],
+
+    "samplerStates": [
+      {
+        "samplerIndex": 0,
+        "textureWrap": "Clamp",
+        "textureFilter": "Bilinear"
+      },
+      {
+        "samplerIndex": 1,
+        "textureWrap": "Clamp",
+        "textureFilter": "Bilinear"
+      },
+      {
+        "samplerIndex": 3,
+        "textureWrap": "Clamp",
+        "textureFilter": "Bilinear"
+      }
+    ],
+
+    "states": [
+      "DisableDepthTest"
+    ],
+
+    "msaaSupport": "Both"
+  },
+
+  "hp_dynamicisland_liquid_glass_blur": {
+    "vertexShader": "shaders/uv_fullscreen.vertex",
+    "fragmentShader": "shaders/glsl/hp_dynamicisland_liquid_glass_blur.fragment",
+
+    "vertexFields": [
+      { "field": "Position" },
+      { "field": "UV0" }
+    ],
+
+    "samplerStates": [
+      {
+        "samplerIndex": 0,
+        "textureWrap": "Clamp",
+        "textureFilter": "Bilinear"
+      }
+    ],
+
+    "states": [
+      "DisableDepthTest"
+    ],
+
+    "msaaSupport": "Both",
+
+    "variants": [
+      {
+        "downsample_half": {
+          "+defines": [
+            "LENS_BLUR_DOWNSAMPLE",
+            "LENS_BLUR_SOURCE_FULL"
+          ]
+        }
+      },
+      {
+        "downsample_quarter": {
+          "+defines": [
+            "LENS_BLUR_DOWNSAMPLE",
+            "LENS_BLUR_SOURCE_HALF"
+          ]
+        }
+      },
+      {
+        "downsample_eighth": {
+          "+defines": [
+            "LENS_BLUR_DOWNSAMPLE",
+            "LENS_BLUR_SOURCE_QUARTER"
+          ]
+        }
+      },
+      {
+        "upsample_quarter": {
+          "+defines": [
+            "LENS_BLUR_UPSAMPLE",
+            "LENS_BLUR_SOURCE_EIGHTH"
+          ]
+        }
+      },
+      {
+        "upsample_half": {
+          "+defines": [
+            "LENS_BLUR_UPSAMPLE",
+            "LENS_BLUR_SOURCE_QUARTER"
+          ]
+        }
+      },
+      {
+        "blur_h": {
+          "+defines": [
+            "LENS_BLUR_HORIZONTAL"
+          ]
+        }
+      },
+      {
+        "blur_v": {
+          "+defines": [
+            "LENS_BLUR_VERTICAL"
+          ]
+        }
+      }
+    ]
+  }
+}

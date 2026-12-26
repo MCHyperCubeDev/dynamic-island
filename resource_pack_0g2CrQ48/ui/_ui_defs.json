@@ -1,0 +1,6 @@
+{
+    "ui_defs": [
+        "ui/dynamic_island.json",
+        "ui/widget_examples.json"
+    ]
+}

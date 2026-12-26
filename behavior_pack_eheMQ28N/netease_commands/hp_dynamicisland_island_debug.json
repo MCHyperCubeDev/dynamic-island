@@ -1,0 +1,7 @@
+{
+    "format_version": "0.0.1",
+    "name": "island_debug",
+    "description": "打开灵动岛动画调试界面",
+    "permission_level": "any",
+    "args": []
+}
